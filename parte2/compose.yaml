@@ -1,0 +1,8 @@
+services:
+  crud:
+    build: .
+    ports:
+      - "127.0.0.1:8502:8501"
+    env_file:
+      - ../parte1/.env   # PostgreSQL (usado pela migracao)
+      - .env             # MongoDB
