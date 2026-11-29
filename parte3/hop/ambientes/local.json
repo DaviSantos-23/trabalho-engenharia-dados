@@ -1,0 +1,59 @@
+{
+  "variables": [
+    {
+      "name": "PG_HOST",
+      "value": "localhost",
+      "description": "Servidor PostgreSQL (fonte e dw)"
+    },
+    {
+      "name": "PG_PORT",
+      "value": "5433",
+      "description": ""
+    },
+    {
+      "name": "PG_DATABASE",
+      "value": "universidade",
+      "description": "Banco relacional da Parte 1"
+    },
+    {
+      "name": "DW_DATABASE",
+      "value": "dw",
+      "description": "Banco do esquema estrela"
+    },
+    {
+      "name": "PG_USER",
+      "value": "integracao",
+      "description": ""
+    },
+    {
+      "name": "PG_PASSWORD",
+      "value": "senha-local",
+      "description": "Somente ambiente local"
+    },
+    {
+      "name": "MONGO_HOST",
+      "value": "localhost",
+      "description": ""
+    },
+    {
+      "name": "MONGO_PORT",
+      "value": "27018",
+      "description": ""
+    },
+    {
+      "name": "MONGO_DB",
+      "value": "universidade",
+      "description": ""
+    },
+    {
+      "name": "MONGO_USER",
+      "value": "integracao",
+      "description": ""
+    },
+    {
+      "name": "MONGO_PASSWORD",
+      "value": "senha-local",
+      "description": "Somente ambiente local"
+    }
+  ]
+}

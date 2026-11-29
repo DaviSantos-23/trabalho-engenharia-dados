@@ -1,0 +1,21 @@
+{
+  "name": "origem_mongo",
+  "connectionType": "STANDARD",
+  "hostname": "${MONGO_HOST}",
+  "port": "${MONGO_PORT}",
+  "appName": "",
+  "dbName": "${MONGO_DB}",
+  "authenticationDatabaseName": "admin",
+  "authenticationUser": "${MONGO_USER}",
+  "authenticationPassword": "${MONGO_PASSWORD}",
+  "authenticationMechanism": "SCRAM_SHA_256",
+  "connectTimeoutMs": "10000",
+  "socketTimeoutMs": "",
+  "readPreference": "PRIMARY",
+  "usingAllReplicaSetMembers": false,
+  "readPrefTagSets": "",
+  "usingSslSocketFactory": false,
+  "writeConcern": "",
+  "replicationTimeoutMs": "",
+  "journaled": true
+}

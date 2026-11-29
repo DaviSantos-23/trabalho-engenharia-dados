@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>13_dim_professor</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>Dimensao professor: integra as tres fontes</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>-</created_user>
+    <created_date>2026/11/28 21:00:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/11/28 21:00:00.000</modified_date>
+  </info>
+  <notepads>
+  </notepads>
+  <order>
+    <hop><from>Integra professor</from><to>Grava dim_professor</to><enabled>Y</enabled></hop>
+  </order>
+  <transform>
+    <name>Integra professor</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <sql>WITH unidade AS (  -- uma sigla por nome de unidade, preferindo o departamento
+    SELECT DISTINCT ON (staging.normaliza_nome(nome))
+           staging.normaliza_nome(nome) AS nome, btrim(sigla) AS codigo
+    FROM staging.ufs_unidade
+    ORDER BY staging.normaliza_nome(nome),
+             (btrim(tipo_academica) = 'Departamento') DESC, id_unidade::int
+), cadastro AS (   -- docentes do CSV de docentes
+    SELECT DISTINCT ON (staging.normaliza_nome(d.nome))
+           staging.normaliza_nome(d.nome) AS chave,
+           staging.normaliza_nome(d.nome) AS nome,
+           coalesce(d.jornada, 'NÃO INFORMADO') AS tipo_jornada,
+           coalesce(d.formacao, 'NÃO INFORMADO') AS formacao,
+           coalesce(u.codigo, 'ND') AS codigo_departamento,
+           coalesce(d.lotacao, 'NÃO INFORMADO') AS departamento_lotacao,
+           'UFS docentes' AS fontes
+    FROM staging.ufs_docente d
+    LEFT JOIN unidade u ON u.nome = staging.normaliza_nome(d.lotacao)
+    ORDER BY staging.normaliza_nome(d.nome)
+), so_nas_turmas AS (  -- aparecem em turmas, mas nao no cadastro atual
+    SELECT DISTINCT staging.normaliza_nome(t.docente) AS chave,
+           staging.normaliza_nome(t.docente) AS nome,
+           'NÃO INFORMADO', 'NÃO INFORMADO', 'ND', 'NÃO INFORMADO', 'UFS turmas'
+    FROM staging.ufs_turma_docente t
+    WHERE staging.normaliza_nome(t.docente) &lt;&gt; ''
+      AND NOT EXISTS (SELECT 1 FROM cadastro c
+                      WHERE c.chave = staging.normaliza_nome(t.docente))
+), bancos AS (     -- professores do PostgreSQL e do MongoDB, pela matricula
+    SELECT matricula, nome, jornada, formacao, depto, 'PostgreSQL' AS fonte,
+           1 AS prioridade
+    FROM staging.pg_professor
+    UNION ALL
+    SELECT matricula, nome, jornada, formacao, depto, 'MongoDB', 2
+    FROM staging.mongo_professor
+), bancos_unicos AS (
+    SELECT matricula,
+           (array_agg(nome ORDER BY prioridade))[1] AS nome,
+           (array_agg(jornada ORDER BY prioridade))[1] AS jornada,
+           (array_agg(formacao ORDER BY prioridade))[1] AS formacao,
+           (array_agg(depto ORDER BY prioridade))[1] AS depto,
+           string_agg(DISTINCT fonte, ', ') AS fontes
+    FROM bancos
+    GROUP BY matricula
+)
+SELECT * FROM cadastro
+UNION ALL
+SELECT * FROM so_nas_turmas
+UNION ALL
+SELECT 'MAT:' || b.matricula, coalesce(b.nome, 'NÃO INFORMADO'),
+       coalesce(b.jornada, 'NÃO INFORMADO'), coalesce(b.formacao, 'NÃO INFORMADO'),
+       coalesce(d.codigo, 'ND'), coalesce(d.nome, 'NÃO INFORMADO'), b.fontes
+FROM bancos_unicos b
+LEFT JOIN estrela.dim_departamento d ON d.codigo = b.depto
+UNION ALL
+SELECT 'ND', 'NÃO INFORMADO', 'NÃO INFORMADO', 'NÃO INFORMADO', 'ND',
+       'NÃO INFORMADO', 'ETL'</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava dim_professor</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>estrela</schema>
+    <table>dim_professor</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>chave</column_name><stream_name>chave</stream_name></field>
+      <field><column_name>nome</column_name><stream_name>nome</stream_name></field>
+      <field><column_name>tipo_jornada</column_name><stream_name>tipo_jornada</stream_name></field>
+      <field><column_name>formacao</column_name><stream_name>formacao</stream_name></field>
+      <field><column_name>codigo_departamento</column_name><stream_name>codigo_departamento</stream_name></field>
+      <field><column_name>departamento_lotacao</column_name><stream_name>departamento_lotacao</stream_name></field>
+      <field><column_name>fontes</column_name><stream_name>fontes</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

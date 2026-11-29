@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>06_postgres</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>Banco relacional da Parte 1 -&gt; staging</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>-</created_user>
+    <created_date>2026/11/28 21:00:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/11/28 21:00:00.000</modified_date>
+  </info>
+  <notepads>
+  </notepads>
+  <order>
+    <hop><from>PostgreSQL departamento</from><to>Grava staging.pg_departamento</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL disciplina</from><to>Grava staging.pg_disciplina</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL semestre</from><to>Grava staging.pg_semestre</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL professor</from><to>Grava staging.pg_professor</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL turma</from><to>Grava staging.pg_turma</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL leciona</from><to>Grava staging.pg_leciona</to><enabled>Y</enabled></hop>
+    <hop><from>PostgreSQL cursa</from><to>Grava staging.pg_cursa</to><enabled>Y</enabled></hop>
+  </order>
+  <transform>
+    <name>PostgreSQL departamento</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT cod_depto, nome FROM universidade.departamento</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>80</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_departamento</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_departamento</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>cod_depto</column_name><stream_name>cod_depto</stream_name></field>
+      <field><column_name>nome</column_name><stream_name>nome</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>80</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL disciplina</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT cod_disc, nome, creditos::int AS creditos,
+       depto_responsavel AS depto
+FROM universidade.disciplina</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>176</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_disciplina</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_disciplina</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>cod_disc</column_name><stream_name>cod_disc</stream_name></field>
+      <field><column_name>nome</column_name><stream_name>nome</stream_name></field>
+      <field><column_name>creditos</column_name><stream_name>creditos</stream_name></field>
+      <field><column_name>depto</column_name><stream_name>depto</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>176</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL semestre</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT ano::int AS ano, semestre::int AS periodo FROM universidade.semestre</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>272</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_semestre</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_semestre</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>ano</column_name><stream_name>ano</stream_name></field>
+      <field><column_name>periodo</column_name><stream_name>periodo</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>272</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL professor</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT p.mat_professor::text AS matricula, u.nome,
+       p.tipo_jornada_trabalho::text AS jornada, p.formacao::text AS formacao,
+       p.departamento::text AS depto
+FROM universidade.professor p
+LEFT JOIN universidade.usuario u ON u.cpf = p.cpf</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>368</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_professor</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_professor</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>matricula</column_name><stream_name>matricula</stream_name></field>
+      <field><column_name>nome</column_name><stream_name>nome</stream_name></field>
+      <field><column_name>jornada</column_name><stream_name>jornada</stream_name></field>
+      <field><column_name>formacao</column_name><stream_name>formacao</stream_name></field>
+      <field><column_name>depto</column_name><stream_name>depto</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>368</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL turma</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT cod_disc, numero::int AS numero, ano::int AS ano,
+       semestre::int AS periodo
+FROM universidade.turma</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>464</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_turma</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_turma</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>cod_disc</column_name><stream_name>cod_disc</stream_name></field>
+      <field><column_name>numero</column_name><stream_name>numero</stream_name></field>
+      <field><column_name>ano</column_name><stream_name>ano</stream_name></field>
+      <field><column_name>periodo</column_name><stream_name>periodo</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>464</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL leciona</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT t.cod_disc, t.numero::int AS numero, t.ano::int AS ano,
+       t.semestre::int AS periodo, l.mat_professor::text AS matricula
+FROM universidade.leciona l
+JOIN universidade.turma t ON t.id_turma = l.id_turma</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>560</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_leciona</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_leciona</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>cod_disc</column_name><stream_name>cod_disc</stream_name></field>
+      <field><column_name>numero</column_name><stream_name>numero</stream_name></field>
+      <field><column_name>ano</column_name><stream_name>ano</stream_name></field>
+      <field><column_name>periodo</column_name><stream_name>periodo</stream_name></field>
+      <field><column_name>matricula</column_name><stream_name>matricula</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>560</yloc></GUI>
+  </transform>
+  <transform>
+    <name>PostgreSQL cursa</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>origem_postgres</connection>
+    <sql>SELECT t.cod_disc, t.numero::int AS numero, t.ano::int AS ano,
+       t.semestre::int AS periodo,
+       c.mat_estudante::text AS matricula_estudante,
+       c.nota::double precision AS nota
+FROM universidade.cursa c
+JOIN universidade.turma t ON t.id_turma = c.id_turma</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>160</xloc><yloc>656</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava staging.pg_cursa</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>staging</schema>
+    <table>pg_cursa</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>cod_disc</column_name><stream_name>cod_disc</stream_name></field>
+      <field><column_name>numero</column_name><stream_name>numero</stream_name></field>
+      <field><column_name>ano</column_name><stream_name>ano</stream_name></field>
+      <field><column_name>periodo</column_name><stream_name>periodo</stream_name></field>
+      <field><column_name>matricula_estudante</column_name><stream_name>matricula_estudante</stream_name></field>
+      <field><column_name>nota</column_name><stream_name>nota</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>480</xloc><yloc>656</yloc></GUI>
+  </transform>
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

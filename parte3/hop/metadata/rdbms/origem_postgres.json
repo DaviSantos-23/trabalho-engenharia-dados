@@ -1,0 +1,24 @@
+{
+  "rdbms": {
+    "POSTGRESQL": {
+      "databaseName": "${PG_DATABASE}",
+      "pluginId": "POSTGRESQL",
+      "accessType": 0,
+      "hostname": "${PG_HOST}",
+      "port": "${PG_PORT}",
+      "username": "${PG_USER}",
+      "password": "${PG_PASSWORD}",
+      "pluginName": "PostgreSQL",
+      "manualUrl": "",
+      "attributes": {
+        "SUPPORTS_TIMESTAMP_DATA_TYPE": "Y",
+        "SUPPORTS_BOOLEAN_DATA_TYPE": "Y",
+        "QUOTE_ALL_FIELDS": "N",
+        "FORCE_IDENTIFIERS_TO_LOWERCASE": "N",
+        "FORCE_IDENTIFIERS_TO_UPPERCASE": "N",
+        "PRESERVE_RESERVED_WORD_CASE": "Y"
+      }
+    }
+  },
+  "name": "origem_postgres"
+}

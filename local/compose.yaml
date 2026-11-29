@@ -1,0 +1,159 @@
+# Ambiente local (sem AWS) para desenvolver a Parte 3.
+# A senha "senha-local" vale somente aqui: as portas só abrem em 127.0.0.1.
+# Os arquivos .env da AWS (parte1 e parte2) não são usados nem alterados.
+name: trabalho-local
+
+x-postgres: &conexao-postgres
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: universidade
+  DB_USER: postgres
+  DB_PASSWORD: senha-local
+  DB_SSLMODE: disable
+
+x-mongo: &conexao-mongo
+  MONGO_HOST: mongo
+  MONGO_PORT: "27017"
+  MONGO_USER: admin
+  MONGO_PASSWORD: senha-local
+  MONGO_DB: universidade
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: universidade
+      POSTGRES_PASSWORD: senha-local
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # Rodam somente na primeira inicialização (banco vazio)
+      - ../sql/01_universidade.sql:/docker-entrypoint-initdb.d/01_universidade.sql:ro
+      - ../sql/02_ajustes.sql:/docker-entrypoint-initdb.d/02_ajustes.sql:ro
+      - postgres_dados:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: só fica saudável depois que os scripts iniciais terminam
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "universidade"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mongo:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: senha-local
+    # Cria a chave do replica set (necessário para transações) e inicia o MongoDB
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        rm -f /etc/chave-rs
+        head -c 756 /dev/urandom | base64 > /etc/chave-rs
+        chown mongodb:mongodb /etc/chave-rs
+        chmod 400 /etc/chave-rs
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /etc/chave-rs --bind_ip_all
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo_dados:/data/db
+    healthcheck:
+      # Inicia o replica set na primeira vez e confirma que o nó aceita escritas
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --username
+        - admin
+        - --password
+        - senha-local
+        - --authenticationDatabase
+        - admin
+        - --eval
+        - |
+          try { rs.status() } catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}) }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  crud-postgres:
+    build: ../parte1
+    environment: *conexao-postgres
+    ports:
+      - "127.0.0.1:8601:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  crud-mongo:
+    build: ../parte2
+    environment: *conexao-mongo
+    ports:
+      - "127.0.0.1:8602:8501"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  # Executado sob demanda: docker compose run --rm migrar
+  migrar:
+    build: ../parte2
+    profiles: [ferramentas]
+    command: python migrar.py
+    environment:
+      <<: [*conexao-postgres, *conexao-mongo]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+
+  # Parte 3: banco do esquema estrela, usuários de integração e conferência
+  criar-dw:
+    image: postgres:17
+    profiles: [parte3]
+    environment:
+      PGPASSWORD: senha-local
+    volumes:
+      - ../parte3/sql:/parte3:ro
+    command: ["psql", "-q", "-h", "postgres", "-U", "postgres", "-d", "postgres",
+              "-v", "ON_ERROR_STOP=1", "-v", "senha_integracao=senha-local",
+              "-f", "/parte3/01_criar_dw.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  criar-usuario-mongo:
+    image: mongo:7.0
+    profiles: [parte3]
+    environment:
+      SENHA_INTEGRACAO: senha-local
+    volumes:
+      - ../parte3/mongo:/parte3:ro
+    command: ["mongosh", "--quiet", "mongodb://mongo:27017/?directConnection=true",
+              "--username", "admin", "--password", "senha-local",
+              "--authenticationDatabase", "admin", "/parte3/criar_usuario.js"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  conferir:
+    image: postgres:17
+    profiles: [parte3]
+    environment:
+      PGPASSWORD: senha-local
+    volumes:
+      - ../parte3/sql:/parte3:ro
+    command: ["psql", "-h", "postgres", "-U", "postgres", "-d", "dw",
+              "-P", "pager=off", "-f", "/parte3/consultas_conferencia.sql"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_dados:
+  mongo_dados:

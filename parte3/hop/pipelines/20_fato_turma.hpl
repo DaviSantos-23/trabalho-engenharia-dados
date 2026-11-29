@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>20_fato_turma</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>Tabela de fatos: metricas por turma e busca das chaves das dimensoes</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>-</created_user>
+    <created_date>2026/11/28 21:00:00.000</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2026/11/28 21:00:00.000</modified_date>
+  </info>
+  <notepads>
+  </notepads>
+  <order>
+    <hop><from>Turmas e metricas</from><to>Busca professor</to><enabled>Y</enabled></hop>
+    <hop><from>Busca professor</from><to>Busca disciplina</to><enabled>Y</enabled></hop>
+    <hop><from>Busca disciplina</from><to>Busca departamento</to><enabled>Y</enabled></hop>
+    <hop><from>Busca departamento</from><to>Busca semestre</to><enabled>Y</enabled></hop>
+    <hop><from>Busca semestre</from><to>Grava fato_turma</to><enabled>Y</enabled></hop>
+  </order>
+  <transform>
+    <name>Turmas e metricas</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <sql>WITH disc_ufs AS (
+    SELECT btrim(codigo) AS codigo,
+           btrim(codigo) || '|' || staging.chave_texto(nome) AS chave
+    FROM staging.ufs_componente
+    WHERE nivel = 'G'
+), disc_bd AS (    -- nome da disciplina nos bancos (PostgreSQL prevalece)
+    SELECT DISTINCT ON (cod_disc) cod_disc AS codigo,
+           cod_disc || '|' || staging.chave_texto(nome) AS chave
+    FROM (SELECT cod_disc, nome, 1 AS prioridade FROM staging.pg_disciplina
+          UNION ALL
+          SELECT cod_disc, nome, 2 FROM staging.mongo_disciplina) x
+    ORDER BY cod_disc, prioridade
+), ufs AS (        -- turmas dos CSVs (ja filtradas: graduacao e validas)
+    SELECT DISTINCT
+           'UFS:' || t.id AS id_turma_origem, t.codigo_turma, 'UFS' AS fontes,
+           coalesce(t.situacao_turma, 'NÃO INFORMADO') AS situacao,
+           du.chave AS chave_disc,
+           t.ano::int AS ano, t.periodo::int AS periodo,
+           coalesce(t.matriculados::int, 0) AS qtd_matriculados,
+           NULL::numeric AS media_notas,
+           NULL::int AS qtd_aprovados, NULL::int AS qtd_reprovados,
+           coalesce(nullif(staging.normaliza_nome(d.docente), ''), 'ND')
+               AS chave_professor
+    FROM staging.ufs_turma t
+    JOIN staging.ufs_turma_docente d ON d.id_turma_ufs = t.id
+    LEFT JOIN disc_ufs du ON du.codigo = btrim(t.codigo_componente)
+), bd_turma AS (   -- turmas dos bancos, identificadas por disciplina+numero+semestre
+    SELECT cod_disc, numero, ano, periodo,
+           string_agg(DISTINCT fonte, ', ') AS fontes
+    FROM (SELECT cod_disc, numero, ano, periodo, 'PostgreSQL' AS fonte
+          FROM staging.pg_turma
+          UNION ALL
+          SELECT cod_disc, numero, ano, periodo, 'MongoDB'
+          FROM staging.mongo_turma) x
+    GROUP BY cod_disc, numero, ano, periodo
+), bd_nota AS (    -- uma linha por estudante e turma (PostgreSQL prevalece)
+    SELECT DISTINCT ON (cod_disc, numero, ano, periodo, matricula_estudante) *
+    FROM (SELECT *, 1 AS prioridade FROM staging.pg_cursa
+          UNION ALL
+          SELECT *, 2 FROM staging.mongo_cursa) x
+    ORDER BY cod_disc, numero, ano, periodo, matricula_estudante, prioridade
+), bd_metrica AS (
+    SELECT cod_disc, numero, ano, periodo,
+           count(*)::int AS qtd_matriculados,
+           round(avg(nota)::numeric, 2) AS media_notas,
+           CASE WHEN count(nota) &gt; 0
+                THEN (count(*) FILTER (WHERE nota &gt;= 5))::int END AS qtd_aprovados,
+           CASE WHEN count(nota) &gt; 0
+                THEN (count(*) FILTER (WHERE nota &lt; 5))::int END AS qtd_reprovados
+    FROM bd_nota
+    GROUP BY cod_disc, numero, ano, periodo
+), bd_leciona AS (
+    SELECT cod_disc, numero, ano, periodo, matricula FROM staging.pg_leciona
+    UNION
+    SELECT cod_disc, numero, ano, periodo, matricula FROM staging.mongo_leciona
+), bd AS (
+    SELECT concat_ws('|', 'BD', t.cod_disc, t.numero, t.ano, t.periodo),
+           'TURMA ' || lpad(coalesce(t.numero, 0)::text, 2, '0'), t.fontes,
+           'NÃO INFORMADO', db.chave,
+           coalesce(t.ano, 0), coalesce(t.periodo, 0),
+           coalesce(m.qtd_matriculados, 0), m.media_notas,
+           m.qtd_aprovados, m.qtd_reprovados,
+           coalesce('MAT:' || l.matricula, 'ND')
+    FROM bd_turma t
+    LEFT JOIN disc_bd db ON db.codigo = t.cod_disc
+    LEFT JOIN bd_metrica m
+      ON (m.cod_disc, m.numero, m.ano, m.periodo)
+         IS NOT DISTINCT FROM (t.cod_disc, t.numero, t.ano, t.periodo)
+    LEFT JOIN bd_leciona l
+      ON l.cod_disc = t.cod_disc AND l.numero = t.numero
+     AND l.ano = t.ano AND l.periodo = t.periodo
+), turmas AS (
+    SELECT * FROM ufs
+    UNION ALL
+    SELECT * FROM bd
+)
+SELECT t.id_turma_origem, t.codigo_turma, t.fontes, t.situacao,
+       coalesce(di.chave, 'ND') AS chave_disciplina,
+       coalesce(di.codigo_departamento, 'ND') AS cod_departamento,
+       t.ano, t.periodo,
+       (count(*) OVER (PARTITION BY t.id_turma_origem))::int AS qtd_docentes,
+       t.qtd_matriculados, t.media_notas, t.qtd_aprovados, t.qtd_reprovados,
+       t.chave_professor
+FROM turmas t
+LEFT JOIN estrela.dim_disciplina di ON di.chave = t.chave_disc</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI><xloc>96</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Busca professor</name>
+    <type>DBLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <cache>Y</cache>
+    <cache_load_all>Y</cache_load_all>
+    <cache_size>0</cache_size>
+    <lookup>
+      <schema>estrela</schema>
+      <table>dim_professor</table>
+      <key><name>chave_professor</name><condition>=</condition><field>chave</field></key>
+      <value><name>sk_professor</name><rename>sk_professor</rename><default/><type>Integer</type><trim_type>none</trim_type></value>
+      <fail_on_multiple>N</fail_on_multiple>
+      <eat_row_on_failure>N</eat_row_on_failure>
+    </lookup>
+    <attributes/>
+    <GUI><xloc>288</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Busca disciplina</name>
+    <type>DBLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <cache>Y</cache>
+    <cache_load_all>Y</cache_load_all>
+    <cache_size>0</cache_size>
+    <lookup>
+      <schema>estrela</schema>
+      <table>dim_disciplina</table>
+      <key><name>chave_disciplina</name><condition>=</condition><field>chave</field></key>
+      <value><name>sk_disciplina</name><rename>sk_disciplina</rename><default/><type>Integer</type><trim_type>none</trim_type></value>
+      <fail_on_multiple>N</fail_on_multiple>
+      <eat_row_on_failure>N</eat_row_on_failure>
+    </lookup>
+    <attributes/>
+    <GUI><xloc>464</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Busca departamento</name>
+    <type>DBLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <cache>Y</cache>
+    <cache_load_all>Y</cache_load_all>
+    <cache_size>0</cache_size>
+    <lookup>
+      <schema>estrela</schema>
+      <table>dim_departamento</table>
+      <key><name>cod_departamento</name><condition>=</condition><field>codigo</field></key>
+      <value><name>sk_departamento</name><rename>sk_departamento</rename><default/><type>Integer</type><trim_type>none</trim_type></value>
+      <fail_on_multiple>N</fail_on_multiple>
+      <eat_row_on_failure>N</eat_row_on_failure>
+    </lookup>
+    <attributes/>
+    <GUI><xloc>640</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Busca semestre</name>
+    <type>DBLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <cache>Y</cache>
+    <cache_load_all>Y</cache_load_all>
+    <cache_size>0</cache_size>
+    <lookup>
+      <schema>estrela</schema>
+      <table>dim_semestre</table>
+      <key><name>ano</name><condition>=</condition><field>ano</field></key>
+      <key><name>periodo</name><condition>=</condition><field>periodo</field></key>
+      <value><name>sk_semestre</name><rename>sk_semestre</rename><default/><type>Integer</type><trim_type>none</trim_type></value>
+      <fail_on_multiple>N</fail_on_multiple>
+      <eat_row_on_failure>N</eat_row_on_failure>
+    </lookup>
+    <attributes/>
+    <GUI><xloc>816</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform>
+    <name>Grava fato_turma</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connection>dw</connection>
+    <schema>estrela</schema>
+    <table>fato_turma</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <only_when_have_rows>N</only_when_have_rows>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field/>
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field/>
+    <fields>
+      <field><column_name>sk_professor</column_name><stream_name>sk_professor</stream_name></field>
+      <field><column_name>sk_disciplina</column_name><stream_name>sk_disciplina</stream_name></field>
+      <field><column_name>sk_departamento</column_name><stream_name>sk_departamento</stream_name></field>
+      <field><column_name>sk_semestre</column_name><stream_name>sk_semestre</stream_name></field>
+      <field><column_name>id_turma_origem</column_name><stream_name>id_turma_origem</stream_name></field>
+      <field><column_name>codigo_turma</column_name><stream_name>codigo_turma</stream_name></field>
+      <field><column_name>fontes</column_name><stream_name>fontes</stream_name></field>
+      <field><column_name>situacao</column_name><stream_name>situacao</stream_name></field>
+      <field><column_name>qtd_docentes</column_name><stream_name>qtd_docentes</stream_name></field>
+      <field><column_name>qtd_matriculados</column_name><stream_name>qtd_matriculados</stream_name></field>
+      <field><column_name>media_notas</column_name><stream_name>media_notas</stream_name></field>
+      <field><column_name>qtd_aprovados</column_name><stream_name>qtd_aprovados</stream_name></field>
+      <field><column_name>qtd_reprovados</column_name><stream_name>qtd_reprovados</stream_name></field>
+    </fields>
+    <attributes/>
+    <GUI><xloc>1008</xloc><yloc>128</yloc></GUI>
+  </transform>
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>
